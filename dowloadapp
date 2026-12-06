@@ -1,0 +1,148 @@
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$ErrorActionPreference = 'SilentlyContinue'
+
+# Tự động cài Winget nếu máy chưa có (thường gặp trên bản Win LTSC)
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Write-Host ""
+    Write-Host "Máy chưa có sẵn Winget. Đang tự động tải và cài đặt từ Microsoft..." -ForegroundColor Yellow
+    try {
+        $url = "https://github.com"
+        $file = "$env:TEMP\winget.msixbundle"
+        Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
+        Add-AppxPackage -Path $file
+        Remove-Item $file -Force
+        Write-Host "Đã cài xong Winget!" -ForegroundColor Green
+    } catch {
+        Write-Host "Không thể tự cài Winget. Hãy kiểm tra lại kết nối mạng!" -ForegroundColor Red
+        return
+    }
+}
+
+$apps = @(
+    # --- 1. TRÌNH DUYỆT (WEB BROWSERS) ---
+    @{ Stt = "1";  Nhom = "Trình duyệt"; Ten = "Brave Browser"; Id = "Brave.Brave" }
+    @{ Stt = "2";  Nhom = "Trình duyệt"; Ten = "Mozilla Firefox"; Id = "Mozilla.Firefox" }
+    @{ Stt = "3";  Nhom = "Trình duyệt"; Ten = "Google Chrome"; Id = "Google.Chrome" }
+    @{ Stt = "4";  Nhom = "Trình duyệt"; Ten = "Cốc Cốc Browser"; Id = "CocCoc.CocCoc" }
+    @{ Stt = "5";  Nhom = "Trình duyệt"; Ten = "Microsoft Edge"; Id = "Microsoft.Edge" }
+    @{ Stt = "6";  Nhom = "Trình duyệt"; Ten = "Vivaldi Browser"; Id = "Vivaldi.Vivaldi" }
+
+    # --- 2. NHẮN TIN & HỌP TRỰC TUYẾN (MESSAGING) ---
+    @{ Stt = "7";  Nhom = "Nhắn tin"; Ten = "Zalo PC"; Id = "VNG.Zalo" }
+    @{ Stt = "8";  Nhom = "Nhắn tin"; Ten = "Telegram Desktop"; Id = "Telegram.TelegramDesktop" }
+    @{ Stt = "9";  Nhom = "Nhắn tin"; Ten = "Discord"; Id = "Discord.Discord" }
+    @{ Stt = "10"; Nhom = "Nhắn tin"; Ten = "Zoom Workplace"; Id = "Zoom.Zoom" }
+    @{ Stt = "11"; Nhom = "Nhắn tin"; Ten = "WhatsApp"; Id = "9NKSQGP7F2NH" }
+    @{ Stt = "12"; Nhom = "Nhắn tin"; Ten = "Mozilla Thunderbird"; Id = "Mozilla.Thunderbird" }
+
+    # --- 3. GIẢI TRÍ & ĐA PHƯƠNG TIỆN (MEDIA) ---
+    @{ Stt = "13"; Nhom = "Giải trí"; Ten = "VLC Media Player"; Id = "VideoLAN.VLC" }
+    @{ Stt = "14"; Nhom = "Giải trí"; Ten = "K-Lite Codec Pack Full"; Id = "CodecGuide.K-LiteCodecPack.Full" }
+    @{ Stt = "15"; Nhom = "Giải trí"; Ten = "Spotify"; Id = "Spotify.Spotify" }
+    @{ Stt = "16"; Nhom = "Giải trí"; Ten = "OBS Studio"; Id = "OBSProject.OBSStudio" }
+    @{ Stt = "17"; Nhom = "Giải trí"; Ten = "Audacity"; Id = "Audacity.Audacity" }
+    @{ Stt = "18"; Nhom = "Giải trí"; Ten = "HandBrake"; Id = "HandBrake.HandBrake" }
+
+    # --- 4. GIẢI NÉN & BỘ GÕ (COMPRESSION & INPUT) ---
+    @{ Stt = "19"; Nhom = "Giải nén/Gõ"; Ten = "NanaZip (Thay WinRAR/7-Zip)"; Id = "M2Team.NanaZip" }
+    @{ Stt = "20"; Nhom = "Giải nén/Gõ"; Ten = "7-Zip"; Id = "7zip.7zip" }
+    @{ Stt = "21"; Nhom = "Giải nén/Gõ"; Ten = "WinRAR"; Id = "RARLab.WinRAR" }
+    @{ Stt = "22"; Nhom = "Giải nén/Gõ"; Ten = "EVKey (Gõ tiếng Việt)"; Id = "LamQuangMinh.EVKey" }
+
+    # --- 5. VĂN PHÒNG & TÀI LIỆU (DOCUMENTS) ---
+    @{ Stt = "23"; Nhom = "Văn phòng"; Ten = "LibreOffice"; Id = "TheDocumentFoundation.LibreOffice" }
+    @{ Stt = "24"; Nhom = "Văn phòng"; Ten = "ONLYOFFICE Desktop"; Id = "ONLYOFFICE.DesktopEditors" }
+    @{ Stt = "25"; Nhom = "Văn phòng"; Ten = "Foxit PDF Reader"; Id = "Foxit.FoxitReader" }
+    @{ Stt = "26"; Nhom = "Văn phòng"; Ten = "SumatraPDF"; Id = "SumatraPDF.SumatraPDF" }
+    @{ Stt = "27"; Nhom = "Văn phòng"; Ten = "PDF24 Creator"; Id = "geeksoftwareGmbH.PDF24Creator" }
+
+    # --- 6. ĐỒ HỌA & CHỤP MÀN HÌNH (IMAGING) ---
+    @{ Stt = "28"; Nhom = "Đồ họa"; Ten = "Paint.NET"; Id = "dotPDN.PaintDotNet" }
+    @{ Stt = "29"; Nhom = "Đồ họa"; Ten = "GIMP"; Id = "GIMP.GIMP" }
+    @{ Stt = "30"; Nhom = "Đồ họa"; Ten = "Krita"; Id = "KDE.Krita" }
+    @{ Stt = "31"; Nhom = "Đồ họa"; Ten = "Inkscape"; Id = "Inkscape.Inkscape" }
+    @{ Stt = "32"; Nhom = "Đồ họa"; Ten = "ShareX (Chụp/Quay màn hình)"; Id = "ShareX.ShareX" }
+    @{ Stt = "33"; Nhom = "Đồ họa"; Ten = "Greenshot"; Id = "Greenshot.Greenshot" }
+
+    # --- 7. TIỆN ÍCH HỆ THỐNG (UTILITIES) ---
+    @{ Stt = "34"; Nhom = "Tiện ích"; Ten = "Revo Uninstaller Free"; Id = "RevoUninstaller.RevoUninstaller" }
+    @{ Stt = "35"; Nhom = "Tiện ích"; Ten = "Everything (Tìm file siêu tốc)"; Id = "voidtools.Everything" }
+    @{ Stt = "36"; Nhom = "Tiện ích"; Ten = "WizTree (Quét dung lượng ổ)"; Id = "AntibodySoftware.WizTree" }
+    @{ Stt = "37"; Nhom = "Tiện ích"; Ten = "Free Download Manager (FDM)"; Id = "SoftDeluxe.FreeDownloadManager" }
+    @{ Stt = "38"; Nhom = "Tiện ích"; Ten = "LocalSend (Gửi file Wi-Fi)"; Id = "LocalSend.LocalSend" }
+    @{ Stt = "39"; Nhom = "Tiện ích"; Ten = "Microsoft PowerToys"; Id = "Microsoft.PowerToys" }
+    @{ Stt = "40"; Nhom = "Tiện ích"; Ten = "CPU-Z"; Id = "CPUID.CPU-Z" }
+    @{ Stt = "41"; Nhom = "Tiện ích"; Ten = "RustDesk (Điều khiển từ xa)"; Id = "RustDesk.RustDesk" }
+    @{ Stt = "42"; Nhom = "Tiện ích"; Ten = "qBittorrent"; Id = "qBittorrent.qBittorrent" }
+
+    # --- 8. THƯ VIỆN NỀN TẢNG (.NET / VC++ / JAVA) ---
+    @{ Stt = "43"; Nhom = "Thư viện"; Ten = "VC++ Redistributable 2015-2022 (x64)"; Id = "Microsoft.VCRedist.2015+.x64" }
+    @{ Stt = "44"; Nhom = "Thư viện"; Ten = ".NET Desktop Runtime 8 (x64)"; Id = "Microsoft.DotNet.DesktopRuntime.8" }
+    @{ Stt = "45"; Nhom = "Thư viện"; Ten = "Java Runtime (Adoptium JRE 21 x64)"; Id = "EclipseAdoptium.Temurin.21.JRE" }
+
+    # --- 9. CÔNG CỤ LẬP TRÌNH (DEVELOPER TOOLS) ---
+    @{ Stt = "46"; Nhom = "Lập trình"; Ten = "Visual Studio Code"; Id = "Microsoft.VisualStudioCode" }
+    @{ Stt = "47"; Nhom = "Lập trình"; Ten = "Notepad++"; Id = "Notepad++.Notepad++" }
+    @{ Stt = "48"; Nhom = "Lập trình"; Ten = "Git"; Id = "Git.Git" }
+    @{ Stt = "49"; Nhom = "Lập trình"; Ten = "Python 3"; Id = "Python.Python.3.12" }
+    @{ Stt = "50"; Nhom = "Lập trình"; Ten = "Node.js LTS"; Id = "OpenJS.NodeJS.LTS" }
+)
+
+while ($true) {
+    Clear-Host
+    Write-Host "=== TRÌNH CÀI ĐẶT & CẬP NHẬT APP TỰ ĐỘNG (CHUẨN NINITE) ===" -ForegroundColor Cyan
+    Write-Host "Nguồn chính chủ 100% - Không quảng cáo - Tự động cài im lặng" -ForegroundColor Yellow
+    Write-Host ""
+
+    $nhomHienTai = ""
+    foreach ($a in $apps) {
+        if ($a.Nhom -ne $nhomHienTai) {
+            $nhomHienTai = $a.Nhom
+            Write-Host " [$nhomHienTai]" -ForegroundColor Magenta
+        }
+        Write-Host ("   {0,2}. {1}" -f $a.Stt, $a.Ten)
+    }
+
+    Write-Host ""
+    Write-Host "---------------------------------------------------------------" -ForegroundColor DarkGray
+    Write-Host " [A] Cài nhanh bộ cơ bản (Brave + NanaZip + EVKey + FDM + VLC)" -ForegroundColor Green
+    Write-Host " [U] Cập nhật TẤT CẢ ứng dụng đã có trên máy lên bản mới nhất" -ForegroundColor Cyan
+    Write-Host " [0] Thoát" -ForegroundColor DarkGray
+    Write-Host ""
+    $chon = Read-Host "Nhập số app muốn cài (VD: 1,19,22 hoặc bấm A / U / 0)"
+
+    if ($chon -eq '0' -or [string]::IsNullOrWhiteSpace($chon)) { break }
+
+    if ($chon -match '^[uU]$') {
+        Write-Host ""
+        Write-Host ">>> Đang quét và cập nhật toàn bộ phần mềm trên máy..." -ForegroundColor Cyan
+        winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements --silent
+        Write-Host "Hoàn tất cập nhật!" -ForegroundColor Green
+        Pause
+        continue
+    }
+
+    $danhSachCai = @()
+    if ($chon -match '^[aA]$') {
+        $danhSachCai = $apps | Where-Object { $_.Stt -in @("1","13","19","22","37") }
+    } else {
+        $cacSo = $chon -split ',' | ForEach-Object { $_.Trim() }
+        $danhSachCai = $apps | Where-Object { $_.Stt -in $cacSo }
+    }
+
+    if ($danhSachCai.Count -eq 0) {
+        Write-Host "Lựa chọn không hợp lệ!" -ForegroundColor Red
+        Start-Sleep 1
+        continue
+    }
+
+    foreach ($item in $danhSachCai) {
+        Write-Host ""
+        Write-Host ">>> Đang tải & cài đặt: $($item.Ten)..." -ForegroundColor Cyan
+        winget install --id $($item.Id) -e --source winget --accept-package-agreements --accept-source-agreements --silent
+    }
+
+    Write-Host ""
+    Write-Host "Hoàn tất cài đặt các ứng dụng đã chọn!" -ForegroundColor Green
+    Pause
+}
