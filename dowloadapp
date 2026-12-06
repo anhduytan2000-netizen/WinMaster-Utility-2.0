@@ -1,148 +1,669 @@
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$ErrorActionPreference = 'SilentlyContinue'
 
-# Tự động cài Winget nếu máy chưa có (thường gặp trên bản Win LTSC)
-if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+# ============================================================
+# WINMASTER ULTIMATE
+# Windows Repair - Optimizer - Toolkit
+# Compatible: Windows PowerShell 5.1+
+# ============================================================
+
+$Host.UI.RawUI.WindowTitle = "WinMaster Ultimate"
+$ErrorActionPreference = "Continue"
+
+$Global:WMVersion = "1.0.0"
+$Global:WMLog = Join-Path $env:USERPROFILE "WinMaster.log"
+
+# ------------------------------------------------------------
+# CORE SYSTEM
+# ------------------------------------------------------------
+
+function Write-Log {
+    param([string]$Message)
+
+    $Time = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    $Line = "[$Time] $Message"
+
+    Add-Content -Path $Global:WMLog -Value $Line `
+        -ErrorAction SilentlyContinue
+}
+
+function Show-Title {
+    Clear-Host
     Write-Host ""
-    Write-Host "Máy chưa có sẵn Winget. Đang tự động tải và cài đặt từ Microsoft..." -ForegroundColor Yellow
-    try {
-        $url = "https://github.com"
-        $file = "$env:TEMP\winget.msixbundle"
-        Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
-        Add-AppxPackage -Path $file
-        Remove-Item $file -Force
-        Write-Host "Đã cài xong Winget!" -ForegroundColor Green
-    } catch {
-        Write-Host "Không thể tự cài Winget. Hãy kiểm tra lại kết nối mạng!" -ForegroundColor Red
-        return
+    Write-Host "====================================================" -ForegroundColor Cyan
+    Write-Host "             WINMASTER ULTIMATE" -ForegroundColor Yellow
+    Write-Host "====================================================" -ForegroundColor Cyan
+    Write-Host " Version: $Global:WMVersion"
+    Write-Host " Computer: $env:COMPUTERNAME"
+    Write-Host " User: $env:USERNAME"
+    Write-Host "====================================================" -ForegroundColor Cyan
+    Write-Host ""
+}
+
+function Pause-Menu {
+    Write-Host ""
+    Read-Host "Nhan Enter de tiep tuc"
+}
+
+function Test-Admin {
+    $Identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $Principal = New-Object Security.Principal.WindowsPrincipal($Identity)
+
+    return $Principal.IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator
+    )
+}
+
+function Confirm-Action {
+    param([string]$Message)
+
+    Write-Host ""
+    Write-Host $Message -ForegroundColor Yellow
+    $Answer = Read-Host "Nhap YES de xac nhan"
+
+    return ($Answer -ceq "YES")
+}
+
+function Run-AdminCheck {
+    if (Test-Admin) {
+        Write-Host "[ADMIN] Quyen quan tri: OK" -ForegroundColor Green
+    }
+    else {
+        Write-Host "[INFO] Dang chay voi quyen nguoi dung thuong." -ForegroundColor Yellow
+        Write-Host "Mot so chuc nang sua loi can quyen Administrator."
     }
 }
 
-$apps = @(
-    # --- 1. TRÌNH DUYỆT (WEB BROWSERS) ---
-    @{ Stt = "1";  Nhom = "Trình duyệt"; Ten = "Brave Browser"; Id = "Brave.Brave" }
-    @{ Stt = "2";  Nhom = "Trình duyệt"; Ten = "Mozilla Firefox"; Id = "Mozilla.Firefox" }
-    @{ Stt = "3";  Nhom = "Trình duyệt"; Ten = "Google Chrome"; Id = "Google.Chrome" }
-    @{ Stt = "4";  Nhom = "Trình duyệt"; Ten = "Cốc Cốc Browser"; Id = "CocCoc.CocCoc" }
-    @{ Stt = "5";  Nhom = "Trình duyệt"; Ten = "Microsoft Edge"; Id = "Microsoft.Edge" }
-    @{ Stt = "6";  Nhom = "Trình duyệt"; Ten = "Vivaldi Browser"; Id = "Vivaldi.Vivaldi" }
+# ------------------------------------------------------------
+# MODULE 01 - SYSTEM INFORMATION
+# ------------------------------------------------------------
 
-    # --- 2. NHẮN TIN & HỌP TRỰC TUYẾN (MESSAGING) ---
-    @{ Stt = "7";  Nhom = "Nhắn tin"; Ten = "Zalo PC"; Id = "VNG.Zalo" }
-    @{ Stt = "8";  Nhom = "Nhắn tin"; Ten = "Telegram Desktop"; Id = "Telegram.TelegramDesktop" }
-    @{ Stt = "9";  Nhom = "Nhắn tin"; Ten = "Discord"; Id = "Discord.Discord" }
-    @{ Stt = "10"; Nhom = "Nhắn tin"; Ten = "Zoom Workplace"; Id = "Zoom.Zoom" }
-    @{ Stt = "11"; Nhom = "Nhắn tin"; Ten = "WhatsApp"; Id = "9NKSQGP7F2NH" }
-    @{ Stt = "12"; Nhom = "Nhắn tin"; Ten = "Mozilla Thunderbird"; Id = "Mozilla.Thunderbird" }
+function Get-SystemInformation {
+    Show-Title
+    Write-Host "SYSTEM INFORMATION" -ForegroundColor Cyan
 
-    # --- 3. GIẢI TRÍ & ĐA PHƯƠNG TIỆN (MEDIA) ---
-    @{ Stt = "13"; Nhom = "Giải trí"; Ten = "VLC Media Player"; Id = "VideoLAN.VLC" }
-    @{ Stt = "14"; Nhom = "Giải trí"; Ten = "K-Lite Codec Pack Full"; Id = "CodecGuide.K-LiteCodecPack.Full" }
-    @{ Stt = "15"; Nhom = "Giải trí"; Ten = "Spotify"; Id = "Spotify.Spotify" }
-    @{ Stt = "16"; Nhom = "Giải trí"; Ten = "OBS Studio"; Id = "OBSProject.OBSStudio" }
-    @{ Stt = "17"; Nhom = "Giải trí"; Ten = "Audacity"; Id = "Audacity.Audacity" }
-    @{ Stt = "18"; Nhom = "Giải trí"; Ten = "HandBrake"; Id = "HandBrake.HandBrake" }
+    Get-CimInstance Win32_OperatingSystem |
+        Select-Object Caption, Version, BuildNumber,
+        OSArchitecture, LastBootUpTime |
+        Format-List
 
-    # --- 4. GIẢI NÉN & BỘ GÕ (COMPRESSION & INPUT) ---
-    @{ Stt = "19"; Nhom = "Giải nén/Gõ"; Ten = "NanaZip (Thay WinRAR/7-Zip)"; Id = "M2Team.NanaZip" }
-    @{ Stt = "20"; Nhom = "Giải nén/Gõ"; Ten = "7-Zip"; Id = "7zip.7zip" }
-    @{ Stt = "21"; Nhom = "Giải nén/Gõ"; Ten = "WinRAR"; Id = "RARLab.WinRAR" }
-    @{ Stt = "22"; Nhom = "Giải nén/Gõ"; Ten = "EVKey (Gõ tiếng Việt)"; Id = "LamQuangMinh.EVKey" }
+    Write-Host "PROCESSOR" -ForegroundColor Cyan
 
-    # --- 5. VĂN PHÒNG & TÀI LIỆU (DOCUMENTS) ---
-    @{ Stt = "23"; Nhom = "Văn phòng"; Ten = "LibreOffice"; Id = "TheDocumentFoundation.LibreOffice" }
-    @{ Stt = "24"; Nhom = "Văn phòng"; Ten = "ONLYOFFICE Desktop"; Id = "ONLYOFFICE.DesktopEditors" }
-    @{ Stt = "25"; Nhom = "Văn phòng"; Ten = "Foxit PDF Reader"; Id = "Foxit.FoxitReader" }
-    @{ Stt = "26"; Nhom = "Văn phòng"; Ten = "SumatraPDF"; Id = "SumatraPDF.SumatraPDF" }
-    @{ Stt = "27"; Nhom = "Văn phòng"; Ten = "PDF24 Creator"; Id = "geeksoftwareGmbH.PDF24Creator" }
+    Get-CimInstance Win32_Processor |
+        Select-Object Name, NumberOfCores,
+        NumberOfLogicalProcessors, MaxClockSpeed |
+        Format-List
 
-    # --- 6. ĐỒ HỌA & CHỤP MÀN HÌNH (IMAGING) ---
-    @{ Stt = "28"; Nhom = "Đồ họa"; Ten = "Paint.NET"; Id = "dotPDN.PaintDotNet" }
-    @{ Stt = "29"; Nhom = "Đồ họa"; Ten = "GIMP"; Id = "GIMP.GIMP" }
-    @{ Stt = "30"; Nhom = "Đồ họa"; Ten = "Krita"; Id = "KDE.Krita" }
-    @{ Stt = "31"; Nhom = "Đồ họa"; Ten = "Inkscape"; Id = "Inkscape.Inkscape" }
-    @{ Stt = "32"; Nhom = "Đồ họa"; Ten = "ShareX (Chụp/Quay màn hình)"; Id = "ShareX.ShareX" }
-    @{ Stt = "33"; Nhom = "Đồ họa"; Ten = "Greenshot"; Id = "Greenshot.Greenshot" }
+    Write-Host "MEMORY" -ForegroundColor Cyan
 
-    # --- 7. TIỆN ÍCH HỆ THỐNG (UTILITIES) ---
-    @{ Stt = "34"; Nhom = "Tiện ích"; Ten = "Revo Uninstaller Free"; Id = "RevoUninstaller.RevoUninstaller" }
-    @{ Stt = "35"; Nhom = "Tiện ích"; Ten = "Everything (Tìm file siêu tốc)"; Id = "voidtools.Everything" }
-    @{ Stt = "36"; Nhom = "Tiện ích"; Ten = "WizTree (Quét dung lượng ổ)"; Id = "AntibodySoftware.WizTree" }
-    @{ Stt = "37"; Nhom = "Tiện ích"; Ten = "Free Download Manager (FDM)"; Id = "SoftDeluxe.FreeDownloadManager" }
-    @{ Stt = "38"; Nhom = "Tiện ích"; Ten = "LocalSend (Gửi file Wi-Fi)"; Id = "LocalSend.LocalSend" }
-    @{ Stt = "39"; Nhom = "Tiện ích"; Ten = "Microsoft PowerToys"; Id = "Microsoft.PowerToys" }
-    @{ Stt = "40"; Nhom = "Tiện ích"; Ten = "CPU-Z"; Id = "CPUID.CPU-Z" }
-    @{ Stt = "41"; Nhom = "Tiện ích"; Ten = "RustDesk (Điều khiển từ xa)"; Id = "RustDesk.RustDesk" }
-    @{ Stt = "42"; Nhom = "Tiện ích"; Ten = "qBittorrent"; Id = "qBittorrent.qBittorrent" }
+    $Memory = Get-CimInstance Win32_ComputerSystem
+    $TotalGB = [math]::Round($Memory.TotalPhysicalMemory / 1GB, 2)
 
-    # --- 8. THƯ VIỆN NỀN TẢNG (.NET / VC++ / JAVA) ---
-    @{ Stt = "43"; Nhom = "Thư viện"; Ten = "VC++ Redistributable 2015-2022 (x64)"; Id = "Microsoft.VCRedist.2015+.x64" }
-    @{ Stt = "44"; Nhom = "Thư viện"; Ten = ".NET Desktop Runtime 8 (x64)"; Id = "Microsoft.DotNet.DesktopRuntime.8" }
-    @{ Stt = "45"; Nhom = "Thư viện"; Ten = "Java Runtime (Adoptium JRE 21 x64)"; Id = "EclipseAdoptium.Temurin.21.JRE" }
+    Write-Host "Total RAM: $TotalGB GB"
 
-    # --- 9. CÔNG CỤ LẬP TRÌNH (DEVELOPER TOOLS) ---
-    @{ Stt = "46"; Nhom = "Lập trình"; Ten = "Visual Studio Code"; Id = "Microsoft.VisualStudioCode" }
-    @{ Stt = "47"; Nhom = "Lập trình"; Ten = "Notepad++"; Id = "Notepad++.Notepad++" }
-    @{ Stt = "48"; Nhom = "Lập trình"; Ten = "Git"; Id = "Git.Git" }
-    @{ Stt = "49"; Nhom = "Lập trình"; Ten = "Python 3"; Id = "Python.Python.3.12" }
-    @{ Stt = "50"; Nhom = "Lập trình"; Ten = "Node.js LTS"; Id = "OpenJS.NodeJS.LTS" }
-)
-
-while ($true) {
-    Clear-Host
-    Write-Host "=== TRÌNH CÀI ĐẶT & CẬP NHẬT APP TỰ ĐỘNG (CHUẨN NINITE) ===" -ForegroundColor Cyan
-    Write-Host "Nguồn chính chủ 100% - Không quảng cáo - Tự động cài im lặng" -ForegroundColor Yellow
     Write-Host ""
+    Write-Host "GRAPHICS" -ForegroundColor Cyan
 
-    $nhomHienTai = ""
-    foreach ($a in $apps) {
-        if ($a.Nhom -ne $nhomHienTai) {
-            $nhomHienTai = $a.Nhom
-            Write-Host " [$nhomHienTai]" -ForegroundColor Magenta
+    Get-CimInstance Win32_VideoController |
+        Select-Object Name, DriverVersion,
+        VideoProcessor |
+        Format-List
+
+    Write-Log "Viewed system information"
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 02 - DISK INFORMATION
+# ------------------------------------------------------------
+
+function Get-DiskInformation {
+    Show-Title
+    Write-Host "DISK INFORMATION" -ForegroundColor Cyan
+
+    Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" |
+        ForEach-Object {
+            $Total = [math]::Round($_.Size / 1GB, 2)
+            $Free = [math]::Round($_.FreeSpace / 1GB, 2)
+            $Used = [math]::Round($Total - $Free, 2)
+
+            Write-Host "Drive: $($_.DeviceID)"
+            Write-Host "Total: $Total GB"
+            Write-Host "Used:  $Used GB"
+            Write-Host "Free:  $Free GB"
+            Write-Host "------------------------------"
         }
-        Write-Host ("   {0,2}. {1}" -f $a.Stt, $a.Ten)
+
+    Write-Log "Viewed disk information"
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 03 - TEMP CLEANER
+# ------------------------------------------------------------
+
+function Clear-TemporaryFiles {
+    Show-Title
+    Write-Host "TEMPORARY FILE CLEANER" -ForegroundColor Cyan
+
+    $Folders = @(
+        $env:TEMP,
+        "$env:LOCALAPPDATA\Temp"
+    ) | Select-Object -Unique
+
+    foreach ($Folder in $Folders) {
+        if (Test-Path $Folder) {
+            Write-Host "Folder: $Folder"
+
+            if (Confirm-Action "Xoa cac file tam trong thu muc nay?") {
+                try {
+                    Get-ChildItem -LiteralPath $Folder -Force `
+                        -ErrorAction SilentlyContinue |
+                        Remove-Item -Recurse -Force `
+                        -ErrorAction SilentlyContinue
+
+                    Write-Host "Da xu ly thu muc." -ForegroundColor Green
+                    Write-Log "Cleaned temporary folder: $Folder"
+                }
+                catch {
+                    Write-Host "Mot so file khong the xoa." -ForegroundColor Yellow
+                }
+            }
+        }
     }
 
-    Write-Host ""
-    Write-Host "---------------------------------------------------------------" -ForegroundColor DarkGray
-    Write-Host " [A] Cài nhanh bộ cơ bản (Brave + NanaZip + EVKey + FDM + VLC)" -ForegroundColor Green
-    Write-Host " [U] Cập nhật TẤT CẢ ứng dụng đã có trên máy lên bản mới nhất" -ForegroundColor Cyan
-    Write-Host " [0] Thoát" -ForegroundColor DarkGray
-    Write-Host ""
-    $chon = Read-Host "Nhập số app muốn cài (VD: 1,19,22 hoặc bấm A / U / 0)"
+    Pause-Menu
+}
 
-    if ($chon -eq '0' -or [string]::IsNullOrWhiteSpace($chon)) { break }
+# ------------------------------------------------------------
+# MODULE 04 - WINDOWS SYSTEM REPAIR
+# ------------------------------------------------------------
 
-    if ($chon -match '^[uU]$') {
+function Start-SFCRepair {
+    Show-Title
+
+    Write-Host "SYSTEM FILE CHECKER" -ForegroundColor Cyan
+    Write-Host "Lenh: sfc /scannow"
+    Write-Host "Qua trinh nay co the mat nhieu thoi gian."
+
+    if (-not (Test-Admin)) {
+        Write-Host "Can chay PowerShell bang Administrator." -ForegroundColor Red
+        Pause-Menu
+        return
+    }
+
+    if (Confirm-Action "Bat dau kiem tra va sua file he thong?") {
+        Write-Log "Started SFC scan"
+        Start-Process -FilePath "sfc.exe" `
+            -ArgumentList "/scannow" -Wait
+        Write-Log "Finished SFC scan"
+    }
+
+    Pause-Menu
+}
+
+function Start-DISMRepair {
+    Show-Title
+
+    Write-Host "DISM IMAGE REPAIR" -ForegroundColor Cyan
+    Write-Host "Lenh: DISM /Online /Cleanup-Image /RestoreHealth"
+
+    if (-not (Test-Admin)) {
+        Write-Host "Can quyen Administrator." -ForegroundColor Red
+        Pause-Menu
+        return
+    }
+
+    if (Confirm-Action "Bat dau sua Windows Image?") {
+        Write-Log "Started DISM repair"
+
+        Start-Process -FilePath "DISM.exe" `
+            -ArgumentList "/Online /Cleanup-Image /RestoreHealth" `
+            -Wait
+
+        Write-Log "Finished DISM repair"
+    }
+
+    Pause-Menu
+}
+
+function Start-SystemCheck {
+    Show-Title
+
+    Write-Host "SYSTEM HEALTH CHECK" -ForegroundColor Cyan
+
+    Write-Host "1. SFC Scan"
+    Write-Host "2. DISM Repair"
+    Write-Host "3. Quay lai"
+
+    $Choice = Read-Host "Lua chon"
+
+    switch ($Choice) {
+        "1" { Start-SFCRepair }
+        "2" { Start-DISMRepair }
+        "3" { return }
+        default { Write-Host "Lua chon khong hop le"; Pause-Menu }
+    }
+}
+
+# ------------------------------------------------------------
+# MODULE 05 - NETWORK TOOLS
+# ------------------------------------------------------------
+
+function Test-NetworkConnection {
+    Show-Title
+
+    Write-Host "NETWORK DIAGNOSTICS" -ForegroundColor Cyan
+
+    Write-Host "1. Ping Google DNS"
+    Write-Host "2. Xem IP Configuration"
+    Write-Host "3. Kiem tra DNS"
+    Write-Host "4. Flush DNS"
+    Write-Host "5. Quay lai"
+
+    $Choice = Read-Host "Lua chon"
+
+    switch ($Choice) {
+        "1" {
+            Test-Connection -ComputerName 8.8.8.8 -Count 4
+        }
+        "2" {
+            ipconfig /all
+        }
+        "3" {
+            Resolve-DnsName google.com -ErrorAction Continue
+        }
+        "4" {
+            if (Test-Admin) {
+                if (Confirm-Action "Xoa bo nho dem DNS?") {
+                    ipconfig /flushdns
+                    Write-Log "Flushed DNS"
+                }
+            }
+            else {
+                Write-Host "Can Administrator." -ForegroundColor Red
+            }
+        }
+        "5" { return }
+        default { Write-Host "Lua chon khong hop le" }
+    }
+
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 06 - STARTUP MANAGER
+# ------------------------------------------------------------
+
+function Show-StartupPrograms {
+    Show-Title
+
+    Write-Host "STARTUP MANAGER - READ ONLY" -ForegroundColor Cyan
+
+    $Paths = @(
+        "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run",
+        "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run",
+        "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
+    )
+
+    foreach ($Path in $Paths) {
         Write-Host ""
-        Write-Host ">>> Đang quét và cập nhật toàn bộ phần mềm trên máy..." -ForegroundColor Cyan
-        winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements --silent
-        Write-Host "Hoàn tất cập nhật!" -ForegroundColor Green
-        Pause
-        continue
+        Write-Host $Path -ForegroundColor Yellow
+
+        if (Test-Path $Path) {
+            Get-ItemProperty -Path $Path |
+                Format-List
+        }
+        else {
+            Write-Host "Khong co du lieu."
+        }
     }
 
-    $danhSachCai = @()
-    if ($chon -match '^[aA]$') {
-        $danhSachCai = $apps | Where-Object { $_.Stt -in @("1","13","19","22","37") }
-    } else {
-        $cacSo = $chon -split ',' | ForEach-Object { $_.Trim() }
-        $danhSachCai = $apps | Where-Object { $_.Stt -in $cacSo }
-    }
+    Write-Log "Viewed startup programs"
+    Pause-Menu
+}
 
-    if ($danhSachCai.Count -eq 0) {
-        Write-Host "Lựa chọn không hợp lệ!" -ForegroundColor Red
-        Start-Sleep 1
-        continue
-    }
+# ------------------------------------------------------------
+# MODULE 07 - PROCESS MANAGER
+# ------------------------------------------------------------
 
-    foreach ($item in $danhSachCai) {
-        Write-Host ""
-        Write-Host ">>> Đang tải & cài đặt: $($item.Ten)..." -ForegroundColor Cyan
-        winget install --id $($item.Id) -e --source winget --accept-package-agreements --accept-source-agreements --silent
+function Show-RunningProcesses {
+    Show-Title
+
+    Write-Host "PROCESS MANAGER" -ForegroundColor Cyan
+
+    Get-Process |
+        Sort-Object WorkingSet64 -Descending |
+        Select-Object -First 25 `
+            ProcessName, Id,
+            @{Name="RAM_MB";Expression={
+                [math]::Round($_.WorkingSet64 / 1MB, 2)
+            }} |
+        Format-Table -AutoSize
+
+    Write-Log "Viewed running processes"
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 08 - SECURITY CENTER
+# ------------------------------------------------------------
+
+function Show-SecurityStatus {
+    Show-Title
+
+    Write-Host "SECURITY CENTER" -ForegroundColor Cyan
+
+    try {
+        Get-MpComputerStatus |
+            Select-Object AntivirusEnabled,
+            RealTimeProtectionEnabled,
+            AntispywareEnabled,
+            AntivirusSignatureLastUpdated |
+            Format-List
+    }
+    catch {
+        Write-Host "Khong doc duoc trang thai Microsoft Defender."
+        Write-Host "Co the Defender khong kha dung hoac bi phan mem khac quan ly."
     }
 
     Write-Host ""
-    Write-Host "Hoàn tất cài đặt các ứng dụng đã chọn!" -ForegroundColor Green
-    Pause
+    Write-Host "Windows Firewall:"
+    netsh advfirewall show allprofiles state
+
+    Write-Log "Viewed security status"
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 09 - WINDOWS UPDATE
+# ------------------------------------------------------------
+
+function Open-WindowsUpdate {
+    Show-Title
+
+    Write-Host "WINDOWS UPDATE" -ForegroundColor Cyan
+
+    Write-Host "Mo trang cai dat Windows Update..."
+
+    Start-Process "ms-settings:windowsupdate"
+
+    Write-Log "Opened Windows Update"
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 10 - RESTORE POINT
+# ------------------------------------------------------------
+
+function Create-SystemRestorePoint {
+    Show-Title
+
+    Write-Host "SYSTEM RESTORE POINT" -ForegroundColor Cyan
+
+    if (-not (Test-Admin)) {
+        Write-Host "Can quyen Administrator." -ForegroundColor Red
+        Pause-Menu
+        return
+    }
+
+    if (Confirm-Action "Tao System Restore Point?") {
+        try {
+            Checkpoint-Computer `
+                -Description "WinMaster Backup" `
+                -RestorePointType "MODIFY_SETTINGS"
+
+            Write-Host "Lenh tao restore point da duoc gui." -ForegroundColor Green
+            Write-Log "Requested restore point"
+        }
+        catch {
+            Write-Host "Khong tao duoc restore point."
+            Write-Host $_.Exception.Message
+        }
+    }
+
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 11 - WINDOWS TOOLS
+# ------------------------------------------------------------
+
+function Open-WindowsTools {
+    Show-Title
+
+    Write-Host "WINDOWS TOOLS" -ForegroundColor Cyan
+
+    Write-Host "1. Task Manager"
+    Write-Host "2. Device Manager"
+    Write-Host "3. Disk Management"
+    Write-Host "4. Control Panel"
+    Write-Host "5. Services"
+    Write-Host "6. Event Viewer"
+    Write-Host "7. System Information"
+    Write-Host "8. Quay lai"
+
+    $Choice = Read-Host "Lua chon"
+
+    switch ($Choice) {
+        "1" { Start-Process taskmgr.exe }
+        "2" { Start-Process devmgmt.msc }
+        "3" { Start-Process diskmgmt.msc }
+        "4" { Start-Process control.exe }
+        "5" { Start-Process services.msc }
+        "6" { Start-Process eventvwr.msc }
+        "7" { Start-Process msinfo32.exe }
+        "8" { return }
+        default { Write-Host "Lua chon khong hop le" }
+    }
+
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 12 - LOG CENTER
+# ------------------------------------------------------------
+
+function Show-LogCenter {
+    Show-Title
+
+    Write-Host "LOG CENTER" -ForegroundColor Cyan
+    Write-Host "Log file: $Global:WMLog"
+
+    if (Test-Path $Global:WMLog) {
+        Get-Content $Global:WMLog -Tail 30
+    }
+    else {
+        Write-Host "Chua co log."
+    }
+
+    Write-Log "Opened log center"
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 13 - STORAGE OVERVIEW
+# ------------------------------------------------------------
+
+function Show-StorageOverview {
+    Show-Title
+
+    Write-Host "STORAGE OVERVIEW" -ForegroundColor Cyan
+
+    $Folders = @(
+        "$env:USERPROFILE\Downloads",
+        "$env:USERPROFILE\Desktop",
+        "$env:USERPROFILE\Documents"
+    )
+
+    foreach ($Folder in $Folders) {
+        if (Test-Path $Folder) {
+            $Files = Get-ChildItem $Folder -File -Recurse `
+                -ErrorAction SilentlyContinue
+
+            $Bytes = ($Files |
+                Measure-Object Length -Sum).Sum
+
+            $GB = [math]::Round($Bytes / 1GB, 3)
+
+            Write-Host ""
+            Write-Host "Folder: $Folder"
+            Write-Host "Size: $GB GB"
+        }
+    }
+
+    Write-Log "Viewed storage overview"
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 14 - ENVIRONMENT CHECK
+# ------------------------------------------------------------
+
+function Show-EnvironmentCheck {
+    Show-Title
+
+    Write-Host "ENVIRONMENT CHECK" -ForegroundColor Cyan
+
+    Write-Host "PowerShell Version:"
+    $PSVersionTable.PSVersion
+
+    Write-Host ""
+    Write-Host "Windows Version:"
+    [Environment]::OSVersion.Version
+
+    Write-Host ""
+    Write-Host "System Architecture:"
+    [Environment]::Is64BitOperatingSystem
+
+    Write-Host ""
+    Write-Host "PowerShell Architecture:"
+    [Environment]::Is64BitProcess
+
+    Write-Log "Performed environment check"
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MODULE 15 - PERFORMANCE MONITOR
+# ------------------------------------------------------------
+
+function Show-PerformanceMonitor {
+    Show-Title
+
+    Write-Host "PERFORMANCE MONITOR" -ForegroundColor Cyan
+
+    $OS = Get-CimInstance Win32_OperatingSystem
+
+    $Total = [math]::Round(
+        $OS.TotalVisibleMemorySize / 1MB, 2
+    )
+
+    $Free = [math]::Round(
+        $OS.FreePhysicalMemory / 1MB, 2
+    )
+
+    $Used = [math]::Round($Total - $Free, 2)
+
+    Write-Host "RAM Total: $Total GB"
+    Write-Host "RAM Used:  $Used GB"
+    Write-Host "RAM Free:  $Free GB"
+
+    Write-Host ""
+    Write-Host "Top RAM Processes:"
+
+    Get-Process |
+        Sort-Object WorkingSet64 -Descending |
+        Select-Object -First 10 ProcessName,
+        @{Name="RAM_MB";Expression={
+            [math]::Round($_.WorkingSet64 / 1MB, 2)
+        }} |
+        Format-Table -AutoSize
+
+    Write-Log "Viewed performance monitor"
+    Pause-Menu
+}
+
+# ------------------------------------------------------------
+# MAIN MENU
+# ------------------------------------------------------------
+
+function Show-MainMenu {
+    while ($true) {
+        Show-Title
+
+        Run-AdminCheck
+
+        Write-Host ""
+        Write-Host " [01] System Information"
+        Write-Host " [02] Disk Information"
+        Write-Host " [03] Temporary File Cleaner"
+        Write-Host " [04] Windows System Repair"
+        Write-Host " [05] Network Diagnostics"
+        Write-Host " [06] Startup Manager"
+        Write-Host " [07] Process Manager"
+        Write-Host " [08] Security Center"
+        Write-Host " [09] Windows Update"
+        Write-Host " [10] Create Restore Point"
+        Write-Host " [11] Windows Tools"
+        Write-Host " [12] Log Center"
+        Write-Host " [13] Storage Overview"
+        Write-Host " [14] Environment Check"
+        Write-Host " [15] Performance Monitor"
+        Write-Host " [00] Exit"
+
+        Write-Host ""
+        Write-Host "====================================================" -ForegroundColor Cyan
+
+        $Choice = Read-Host "WinMaster >"
+
+        switch ($Choice) {
+            "01" { Get-SystemInformation }
+            "02" { Get-DiskInformation }
+            "03" { Clear-TemporaryFiles }
+            "04" { Start-SystemCheck }
+            "05" { Test-NetworkConnection }
+            "06" { Show-StartupPrograms }
+            "07" { Show-RunningProcesses }
+            "08" { Show-SecurityStatus }
+            "09" { Open-WindowsUpdate }
+            "10" { Create-SystemRestorePoint }
+            "11" { Open-WindowsTools }
+            "12" { Show-LogCenter }
+            "13" { Show-StorageOverview }
+            "14" { Show-EnvironmentCheck }
+            "15" { Show-PerformanceMonitor }
+
+            "00" {
+                Write-Log "Exited WinMaster"
+                Write-Host "Cam on ban da su dung WinMaster!" -ForegroundColor Green
+                Start-Sleep -Seconds 1
+                break
+            }
+
+            default {
+                Write-Host "Lua chon khong hop le!" -ForegroundColor Red
+                Start-Sleep -Seconds 1
+            }
+        }
+
+        if ($Choice -eq "00") {
+            return
+        }
+    }
+}
+
+# ------------------------------------------------------------
+# APPLICATION START
+# ------------------------------------------------------------
+
+Write-Log "WinMaster Ultimate started"
+
+try {
+    Show-MainMenu
+}
+catch {
+    Write-Host ""
+    Write-Host "WINMASTER ERROR:" -ForegroundColor Red
+    Write-Host $_.Exception.Message
+    Write-Log "ERROR: $($_.Exception.Message)"
+    Pause-Menu
 }
