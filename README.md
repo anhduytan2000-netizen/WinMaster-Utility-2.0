@@ -1,122 +1,80 @@
-# WinMaster Utility 1.0
-# Windows 10 / 11 - PowerShell
-# Review this script before running it. Run as Administrator for system-wide tools.
+HƯỚNG DẪN DOWLOADAPP – POWERSHELL
+Tài liệu hướng dẫn
+ Windows 10 / 11
 
-$ErrorActionPreference = "Continue"
-$Host.UI.RawUI.WindowTitle = "WinMaster Utility 1.0"
-$Version = "1.0"
-$IsAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+1. Lệnh sử dụng
+irm https://raw.githubusercontent.com/anhduytan2000-netizen/tai-app-khong-co-trinh-duyet/main/dowloadapp | iex
+Giải thích:
 
-function Show-Header {
-    Clear-Host
-    Write-Host "==================================================" -ForegroundColor Cyan
-    Write-Host "WINMASTER UTILITY $Version" -ForegroundColor White
-    Write-Host "Windows 10 / 11 maintenance toolkit" -ForegroundColor DarkCyan
-    Write-Host "==================================================" -ForegroundColor Cyan
-    $role = if ($IsAdmin) { "Administrator" } else { "Standard user" }
-    Write-Host "Session: $role" -ForegroundColor Gray
-    Write-Host ""
-}
+| Thành phần | Ý nghĩa |
+|---|---|
+| irm | Invoke-RestMethod – tải nội dung từ Internet |
+| URL | Địa chỉ file trên GitHub |
+| | | Pipe – chuyển kết quả sang lệnh tiếp theo |
+| iex | Invoke-Expression – thực thi đoạn mã PowerShell |
 
-function Pause-Menu {
-    Write-Host ""
-    Read-Host "Nhan Enter de quay lai menu" | Out-Null
-}
+Quan trọng: irm | iex tải và chạy mã trực tiếp. Nếu mã độc hoặc có lỗi, máy tính có thể bị ảnh hưởng.
+2. Hướng dẫn sử dụng
+1. Mở PowerShell
+   
+   Nhấn Start, tìm kiếm Windows PowerShell.
+2. Tải mã nguồn về để kiểm tra trước
+   irm https://raw.githubusercontent.com/anhduytan2000-netizen/tai-app-khong-co-trinh-duyet/main/dowloadapp -OutFile "$HOME\Downloads\dowloadapp.ps1"
+3. Mở mã nguồn
+   notepad "$HOME\Downloads\dowloadapp.ps1"
+   
+   
+   Đọc nội dung và kiểm tra các lệnh tải file, chạy chương trình, thay đổi hệ thống.
+4. Chạy sau khi đã kiểm tra
+   & "$HOME\Downloads\dowloadapp.ps1"
+3. Những lưu ý quan trọng
+- Không chạy script không rõ nguồn gốc bằng quyền Administrator.
+- Không tắt Windows Defender hoặc Bitdefender để chạy script.
+- Không nhập mật khẩu, mã xác thực hoặc thông tin cá nhân vào script không đáng tin cậy.
+- Không chạy nếu script yêu cầu tải và thực thi thêm mã không rõ nguồn gốc.
+- Nên tạo điểm khôi phục Windows trước khi thực hiện thay đổi hệ thống.
+- Chỉ tải ứng dụng từ nhà phát triển hoặc nguồn phân phối đáng tin cậy.
+4. Bảng dịch thuật ngữ
+Tiếng Anh	Dịch tiếng Việt
+Download	Tải xuống
+Application / App	Ứng dụng
+Browser	Trình duyệt
+Install	Cài đặt
+Uninstall	Gỡ cài đặt
+Update	Cập nhật
+Version	Phiên bản
+Repository	Kho lưu trữ
+Source Code	Mã nguồn
+Terminal	Cửa sổ dòng lệnh
+Administrator	Quản trị viên
+Execute	Thực thi
+Error	Lỗi
+Warning	Cảnh báo
+Security	Bảo mật
+Permission	Quyền truy cập
+Dependency	Thành phần phụ thuộc
+Release	Bản phát hành
+Portable	Bản chạy không cần cài đặt
+Raw	Nội dung mã nguồn thô
+5. Một số lệnh PowerShell thường gặp
+Lệnh	Chức năng
+irm	Lấy dữ liệu từ Internet
+iex	Thực thi biểu thức
+Clear-Host	Xóa nội dung màn hình
+Get-Process	Xem tiến trình
+Get-Service	Xem dịch vụ Windows
+Get-ComputerInfo	Xem thông tin máy
+Get-Help	Xem hướng dẫn lệnh
+Test-Connection	Kiểm tra kết nối
+Start-Process	Khởi chạy chương trình
+Get-ChildItem	Liệt kê file và thư mục
+6. Về script dowloadapp của bạn
+Mình chưa có nội dung đầy đủ của file dowloadapp trong cuộc trò chuyện này, nên chưa thể dịch chính xác từng dòng hoặc khẳng định chức năng cụ thể của nó.
 
-function Confirm-Action([string]$Message) {
-    $answer = Read-Host "$Message (Y/N)"
-    return ($answer -match "^(Y|YES)$")
-}
-
-function Show-SystemInfo {
-    Show-Header
-    $os = Get-CimInstance Win32_OperatingSystem
-    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-    $ramTotal = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
-    $ramFree = [math]::Round($os.FreePhysicalMemory / 1MB, 2)
-    $ramUsed = [math]::Round($ramTotal - $ramFree, 2)
-
-    Write-Host "COMPUTER      : $env:COMPUTERNAME"
-    Write-Host "WINDOWS       : $($os.Caption)"
-    Write-Host "VERSION       : $($os.Version) (Build $($os.BuildNumber))"
-    Write-Host "CPU           : $($cpu.Name)"
-    Write-Host "RAM TOTAL     : $ramTotal GB"
-    Write-Host "RAM IN USE    : $ramUsed GB"
-    Write-Host "RAM AVAILABLE : $ramFree GB"
-    Write-Host "SYSTEM DRIVE  : $env:SystemDrive"
-
-    Get-Volume -DriveLetter $env:SystemDrive.TrimEnd(':') -ErrorAction SilentlyContinue | 
-        Select-Object DriveLetter, FileSystem, HealthStatus, 
-        @{N="FreeGB";E={[math]::Round($_.SizeRemaining/1GB,2)}}, 
-        @{N="SizeGB";E={[math]::Round($_.Size/1GB,2)}} | 
-        Format-Table -AutoSize
-
-    Pause-Menu
-}
-
-function Show-StartupApps {
-    Show-Header
-    Write-Host "STARTUP ITEMS (read-only view)" -ForegroundColor Yellow
-    $paths = @(
-        "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run",
-        "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run",
-        "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
-    )
-    foreach ($path in $paths) {
-        if (Test-Path $path) {
-            Write-Host "`n$path" -ForegroundColor Cyan
-            Get-ItemProperty $path | Select-Object * -ExcludeProperty PS* | Format-List
-        }
-    }
-    Write-Host "WinMaster chi hien thi, khong tu y tat ung dung khoi dong."
-    Pause-Menu
-}
-
-function Clean-TemporaryFiles {
-    Show-Header
-    Write-Host "TEMP CLEANER" -ForegroundColor Yellow
-    $targets = @($env:TEMP, "$env:WINDIR\Temp") | Select-Object -Unique
-    foreach ($target in $targets) {
-        if (-not (Test-Path $target)) { continue }
-        $items = @(Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue)
-        $bytesBefore = ($items | Measure-Object -Property Length -Sum).Sum
-        if ($null -eq $bytesBefore) { $bytesBefore = 0 }
-        Write-Host "$target : $($items.Count) muc"
-        Write-Host ("  Dung luong uoc tinh: {0:N1} MB" -f ($bytesBefore / 1MB))
-    }
-    Write-Host "`nChi xoa noi dung trong thu muc Temp; file dang duoc su dung se duoc bo qua."
-    if (-not (Confirm-Action "Ban muon tiep tuc don file tam?")) {
-        Write-Host "Da huy."
-        Pause-Menu
-        return
-    }
-    foreach ($target in $targets) {
-        if (Test-Path $target) {
-            Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-    Write-Host "Da hoan tat don file tam." -ForegroundColor Green
-    Pause-Menu
-}
-
-# --- MENU CHINH ---
-while ($true) {
-    Show-Header
-    Write-Host "1. Xem thong tin he thong (System Info)"
-    Write-Host "2. Xem ung dung khoi dong cung Windows (Startup Apps)"
-    Write-Host "3. Don dep file tam (Clean Temporary Files)"
-    Write-Host "0. Thoat"
-    Write-Host ""
-    $choice = Read-Host "Chon chuc nang (0-3)"
-
-    switch ($choice) {
-        "1" { Show-SystemInfo }
-        "2" { Show-StartupApps }
-        "3" { Clean-TemporaryFiles }
-        "0" { exit }
-        default { 
-            Write-Host "Lua chon khong hop le!" -ForegroundColor Red
-            Start-Sleep -Seconds 1 
-        }
-    }
-}
+Bạn hãy tải file dowloadapp lên đây. Mình có thể giúp tạo bản tài liệu đầy đủ gồm:
+1. Dịch từng dòng tiếng Anh sang tiếng Việt.
+2. Giải thích từng chức năng.
+3. Hướng dẫn sử dụng từng menu.
+4. Giải thích tất cả lệnh PowerShell.
+5. Phân tích cảnh báo và rủi ro bảo mật.
+6. Viết README tiếng Việt chuyên nghiệp cho GitHub.
